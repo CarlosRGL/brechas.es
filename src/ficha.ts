@@ -3,6 +3,9 @@
 import { guardarMias, leerMias } from './data/mias'
 
 const ca = document.documentElement.lang === 'ca'
+// Con aria-label, un lector de pantalla no se entera de que ha cambiado el texto del botón.
+const estado = document.getElementById('estado')
+let ultimaCopia = 0
 for (const boton of document.querySelectorAll<HTMLButtonElement>('[data-copiar]')) {
   if (!navigator.clipboard) continue
   const inicial = boton.textContent
@@ -10,6 +13,9 @@ for (const boton of document.querySelectorAll<HTMLButtonElement>('[data-copiar]'
   boton.hidden = false
   boton.addEventListener('click', async () => {
     const texto = document.getElementById(boton.dataset.copiar!)!
+    const copia = ++ultimaCopia
+    // Vacía la región para que se anuncie también un segundo mensaje idéntico.
+    if (estado) estado.textContent = ''
     clearTimeout(espera)
     try {
       await navigator.clipboard.writeText(texto.textContent!)
@@ -20,7 +26,11 @@ for (const boton of document.querySelectorAll<HTMLButtonElement>('[data-copiar]'
       if (detalles) detalles.open = true
       boton.textContent = ca ? 'Copia’l a mà' : 'Cópialo a mano'
     }
-    espera = setTimeout(() => (boton.textContent = inicial), 2500)
+    if (estado && copia === ultimaCopia) estado.textContent = boton.textContent
+    espera = setTimeout(() => {
+      boton.textContent = inicial
+      if (estado && copia === ultimaCopia) estado.textContent = ''
+    }, 2500)
   })
 }
 
