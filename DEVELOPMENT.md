@@ -72,7 +72,7 @@ En Chrome de escritorio, `public/precarga.json` prepara la página siguiente al 
 
 Cada combinación de filtros tiene su propia URL, como `/brechas/2026/riesgo-alto/reiteradas/` o `/empresas/2025/?q=dni`. `src/data/filtros.ts` las genera y las interpreta. El orden va aparte, en `?orden=` (`antiguas`, `mayor-riesgo` o `menor-riesgo`), y no cambia la URL canónica. Las búsquedas y las listas vacías no se indexan.
 
-Para comprobar el sitemap, las URL canónicas, las descripciones y los datos estructurados, usa `bun run verificar` con la URL del sitio como argumento.
+Para comprobar el sitemap, las URL canónicas, las descripciones y los datos estructurados, usa `bun run verificar` con la URL del sitio como argumento. Con una vista previa local recorre todas las páginas en unos 10 segundos. En producción tarda unos 20, porque revisa una muestra en los dos idiomas: las páginas únicas, una lista de cada filtro y las diez últimas fichas cambiadas con sus empresas. El sitemap, el RSS, las redirecciones y el MCP se comprueban siempre. Con `--todo` recorre también allí todas las páginas, pero tarda casi 5 minutos: Cloudflare bloquea a partir de 100 peticiones cada 10 segundos por IP.
 
 Los filtros son un formulario y los buscadores no lo envían. `src/components/Explorar.astro` enlaza desde la portada y las listas las de cada año, riesgo, sector y tipo de dato expuesto, y resume la lista con `resumirLista` (`src/data/filtros.ts`), que también usa el buscador del navegador. Las fichas enlazan las brechas de su sector más cercanas en el tiempo.
 

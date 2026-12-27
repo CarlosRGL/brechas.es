@@ -1,6 +1,8 @@
-// Comprueba el registro y, si se indica una URL, el sitio publicado.
+// Comprueba el registro y, si se indica una URL, el sitio publicado. En local recorre todas las páginas y
+// en producción, una muestra, salvo con --todo.
 import { strict as assert } from 'node:assert'
 import { accessSync } from 'node:fs'
+import { setTimeout } from 'node:timers/promises'
 import { comprobarTraducciones, traducirRegistro } from './traducciones.mjs'
 import { leerRegistro } from './registro.mjs'
 import { ultimasAltas } from '../src/data/altas.ts'
@@ -190,9 +192,20 @@ const destacadas = graves.riesgos
   .flatMap((riesgo) => brechas.filter((b) => b.riesgo === riesgo && b.fecha >= desde))
   .slice(0, graves.cantidad)
 
-const host = process.argv[2]
+const host = process.argv.slice(2).find((argumento) => argumento !== '--todo')
 if (host) {
   const site = 'https://brechas.es'
+  const local = /\/\/(localhost|127\.)/.test(host)
+  // Cloudflare bloquea a partir de 100 peticiones cada 10 segundos por IP, sin contar los archivos.
+  // Se reparten de una en una: tras una ráfaga, la siguiente puede quedar bloqueada.
+  let turno = 0
+  async function fetch(url, opciones) {
+    if (!local && !url.pathname.includes('.')) {
+      turno = Math.max(Date.now(), turno + 110)
+      await setTimeout(turno - Date.now())
+    }
+    return globalThis.fetch(url, opciones)
+  }
   const pedir = (path) => fetch(new URL(path, host), { redirect: 'manual' })
   const contar = (html, patron) => html.match(patron)?.length ?? 0
   const publicas = new Map(empresas.map((e) => [e.id, e.publica]))
@@ -557,11 +570,34 @@ if (host) {
     if (path === '/manifiesto/') assert.equal(contar(html.split(/<main|<footer/)[1], /<li\b/g), 8)
   }
 
-  for (const grupo of [castellano, castellano.map(enCa)]) {
+  // El contenido ya se comprueba entero en local. En producción importan el despliegue, las cabeceras y
+  // los datos: bastan las páginas únicas, una lista de cada filtro y las últimas fichas cambiadas.
+  function muestra() {
+    const recientes = brechas
+      .toSorted((a, b) => b.revision.localeCompare(a.revision) || b.alta - a.alta)
+      .slice(0, 10)
+    const filtros = [...Map.groupBy(filtradas, ([filtro]) => Object.keys(filtro)[0]).values()]
+    const elegidas = new Set([
+      '/',
+      ...filtros.flatMap(([[filtro]]) =>
+        ['brechas', 'empresas', 'instituciones'].map((vista) => ruta(vista, filtro)),
+      ),
+      ...recientes.flatMap((b) => [`/brecha/${slug(b)}/`, `/empresa/${b.empresa}/`]),
+    ])
+    return castellano.filter(
+      (path) => elegidas.has(path) || !(listas.has(path) || path.startsWith('/brecha/')),
+    )
+  }
+  const revisadas = local || process.argv.includes('--todo') ? castellano : muestra()
+  for (const grupo of [revisadas, revisadas.map(enCa)]) {
     titles.clear()
     descriptions.clear()
-    for (let i = 0; i < grupo.length; i += 4)
-      await Promise.all(grupo.slice(i, i + 4).map(verificarPagina))
+    const pendientes = grupo.values()
+    await Promise.all(
+      Array.from({ length: 16 }, async () => {
+        for (const url of pendientes) await verificarPagina(url)
+      }),
+    )
   }
 
   // Con el mismo riesgo van primero las más recientes, como en el resto de listas.
@@ -621,7 +657,7 @@ if (host) {
 
   // Servidor MCP: la búsqueda se compara con el registro.
   // En local, una IP distinta cada vez: repetir la comprobación no gasta las búsquedas del día.
-  const ip = /\/\/(localhost|127\.)/.test(host) && {
+  const ip = local && {
     'CF-Connecting-IP': '2001:db8:' + crypto.randomUUID().slice(9, 18).replace('-', ':') + '::1',
   }
   const mcp = (cuerpo, headers) =>
@@ -752,5 +788,11 @@ if (host) {
     redirect: 'manual',
   })
   assert.equal(visita.headers.get('location'), '/conectar/')
-  console.log(paginas.length + ' páginas verificadas en ' + host)
+  const verificadas = revisadas.length * 2
+  console.log(
+    verificadas +
+      (verificadas < paginas.length ? ` de ${paginas.length}` : '') +
+      ' páginas verificadas en ' +
+      host,
+  )
 }
