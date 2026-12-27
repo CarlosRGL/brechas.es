@@ -41,6 +41,8 @@
 }
 .columnas > svg {
   display: block;
+  /* En un móvil, el último total sobresale unos píxeles. */
+  overflow: visible;
 }
 .cifras text {
   font: 12px var(--sans);
@@ -266,6 +268,13 @@
   .contexto {
     margin-top: 60px;
     padding-top: 34px;
+  }
+}
+
+/* Deja espacio entre los totales de seis cifras en las pantallas más estrechas. */
+@container (max-width: 315px) {
+  .columnas .year + text {
+    letter-spacing: -0.055em;
   }
 }
 
