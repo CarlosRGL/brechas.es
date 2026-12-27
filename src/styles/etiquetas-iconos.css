@@ -10,19 +10,74 @@
   gap: 0;
   vertical-align: -4px;
 }
-/* Añadida desde la última visita. */
+/* Añadida desde la última visita. Destaca hasta que se abre: entonces :visited la deja como leída. Lo sabe
+   el navegador por su historial y no guardamos qué fichas se abren. Solo deja cambiar colores opacos. */
 .nueva {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   margin-left: 2px;
-  padding: 1px 8px;
+  padding: 1px 8px 1px 7px;
   border-radius: 20px;
-  background: color-mix(in srgb, var(--red) 11%, transparent);
+  background-color: color-mix(in srgb, var(--red) 13%, var(--papel));
   color: var(--red);
   font-size: 12px;
   font-weight: 550;
   line-height: 1.5;
   letter-spacing: 0;
   vertical-align: 1px;
+}
+.nueva::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background-color: var(--red);
+}
+.row:has(.nueva) {
+  position: relative;
+  isolation: isolate;
+}
+.row:has(.nueva)::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background-color: color-mix(in srgb, var(--red) 10%, var(--papel));
+  mask-image: radial-gradient(48% 105% at 27% 50%, #000, transparent);
+}
+.row:visited .nueva {
+  background-color: var(--relieve);
+  color: var(--muted);
+}
+.row:visited .nueva::before {
+  background-color: var(--borde-fuerte);
+}
+.row:visited:has(.nueva)::before {
+  background-color: var(--fondo, var(--papel));
+}
+.row:active {
+  --fondo: var(--pulsado);
+}
+@media (hover: hover) {
+  .row:hover:not(:active) {
+    --fondo: var(--tenue);
+  }
+  /* El detalle de los iconos sale por encima de la fila siguiente. */
+  .row:hover:has(.nueva) {
+    z-index: 1;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .row:has(.nueva)::before {
+    animation: destacar 0.7s var(--ease-out) backwards;
+  }
+}
+@keyframes destacar {
+  from {
+    opacity: 0;
+    scale: 0.6 1;
+  }
 }
 .icono {
   position: relative;
