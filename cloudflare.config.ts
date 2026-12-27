@@ -9,7 +9,11 @@ export default defineConfig({
     domains: config.zona ? ['brechas.es'] : [],
     workersDev: config.workersDevTemporal === true,
     previewUrls: false,
-    observability: { enabled: false },
+    observability: {
+      // Las búsquedas van en ?q= y no deben quedar en los logs.
+      redactQueryString: true,
+      logs: { enabled: true, invocationLogs: true, persist: true },
+    },
     assets: { runWorkerFirst: ['/api/*', '/mcp', '/mcp/'] },
     env: {
       ASSETS: bindings.assets(),
