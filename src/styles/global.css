@@ -510,6 +510,19 @@ button:hover {
     min-height: 38px;
     font-size: 15px;
   }
+  /* El botón de instalar sale con la página ya pintada: se le guarda el sitio para que no empuje lo de debajo.
+     Solo donde puede salir: Chromium (app-region) e iOS (touch-callout), y sin la aplicación abierta. */
+  @supports (app-region: drag) or (-webkit-touch-callout: none) {
+    @media (display-mode: browser) {
+      #instalar[hidden] {
+        display: flex !important;
+        visibility: hidden;
+      }
+      #menu #instalar ~ #tema {
+        margin-top: 0;
+      }
+    }
+  }
   main {
     padding-top: 40px;
   }
