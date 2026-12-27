@@ -7,7 +7,7 @@ import Explorar from './Explorar.astro'
 import Icon from './Icon.astro'
 import NotaRegistro from './NotaRegistro.astro'
 import Layout from './Layout.astro'
-import * as datos from '../data/consultas'
+import { listado } from '../data/consultas'
 import { resumirLista, ruta, type Filtros, type Vista } from '../data/filtros'
 import { slug } from '../data/registro'
 import { idioma } from '../data/idioma'
@@ -19,8 +19,9 @@ interface Props {
 }
 const { vista, filtros } = Astro.props
 const porEmpresa = vista !== 'brechas'
-const [{ brechas, empresas, sectores, recuento, titulo, pagina, total, descripcion, noindex, resultados }, anios] =
-  await Promise.all([datos.listado(vista, filtros, ca), datos.anios()])
+const { indice, brechas, empresas, sectores, recuento, titulo, pagina, total, descripcion, noindex, resultados } =
+  await listado(vista, filtros, ca)
+const anios = indice.anios()
 ---
 
 <Layout
@@ -68,6 +69,6 @@ const [{ brechas, empresas, sectores, recuento, titulo, pagina, total, descripci
     </button>
   </section>
   {/* Fuera de la sección para que la barra de búsqueda fija no la tape. */}
-  <Explorar {vista} resumen={resumirLista(vista, brechas, ca)} />
+  <Explorar {vista} {indice} resumen={resumirLista(vista, brechas, ca)} />
 </Layout>
 <script src="../registro.ts"></script>

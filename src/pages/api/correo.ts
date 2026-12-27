@@ -4,7 +4,6 @@ import { entretener, esGuion, permitir } from '../../data/abuso'
 export const prerender = false
 
 let cache: { activo: boolean; expira: number } | undefined
-let consultando: Promise<boolean> | undefined
 
 async function consultar(clave: string) {
   const edge = (caches as unknown as { default: Cache }).default
@@ -18,6 +17,7 @@ async function consultar(clave: string) {
     // Un fallo de caché no impide consultar el estado en KV.
   }
   const activo = (await env.AVISOS.get('correo-activo', { cacheTtl: 3600 })) === '1'
+  if (cache?.activo) return true
   waitUntil(
     edge.put(clave, Response.json({ activo }, { headers: { 'Cache-Control': 'public, s-maxage=900' } })),
   )
@@ -35,13 +35,9 @@ export async function GET({ request, url }: { request: Request; url: URL }) {
   }
   const ahora = Date.now()
   if (!cache || ahora >= cache.expira) {
-    // Las visitas simultáneas comparten la lectura, cada una con su propio límite y respuesta.
-    consultando ??= consultar(url.origin + '/api/correo').finally(() => {
-      consultando = undefined
-    })
-    const activo = await consultando
-    // Una vez activado el buzón no vuelve atrás.
-    cache = { activo, expira: activo ? Infinity : ahora + 900_000 }
+    const activo = await consultar(url.origin + '/api/correo')
+    // Una respuesta tardía no puede desactivar un buzón ya activo.
+    if (!cache?.activo) cache = { activo, expira: activo ? Infinity : ahora + 900_000 }
   }
   return Response.json(
     { activo: cache.activo },

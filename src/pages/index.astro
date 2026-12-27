@@ -14,20 +14,20 @@ import Icon from '../components/Icon.astro'
 import Huella from '../components/Huella.astro'
 import NotaRegistro from '../components/NotaRegistro.astro'
 import Medios from '../components/Medios.astro'
-import * as datos from '../data/consultas'
+import { leerIndice } from '../data/almacen'
+import { masGraves } from '../data/consultas'
 import { slug } from '../data/registro'
 import { idioma } from '../data/idioma'
 
 const { ca, t, enlace } = idioma(Astro.url)
 export const prerender = false
 
-const [{ revision, ...recuento }, ultimas, graves, anios, sectores] = await Promise.all([
-  datos.totales(),
-  datos.ultimas(10, ca),
-  datos.masGraves(ca),
-  datos.anios(),
-  datos.sectores(),
-])
+const indice = await leerIndice(ca)
+const { revision, ...recuento } = indice.totales
+const ultimas = indice.brechas.slice(0, 10)
+const graves = masGraves(indice.brechas)
+const anios = indice.anios()
+const sectores = indice.sectores()
 const { brechas, empresas, instituciones } = recuento
 ---
 
@@ -68,7 +68,7 @@ const { brechas, empresas, instituciones } = recuento
     <p class="sr" aria-live="polite" id="total"></p>
     <NotaRegistro />
   </section>
-  <Explorar vista="brechas" />
+  <Explorar vista="brechas" {indice} />
   <Ayuda />
   <Contexto />
   <Medios />

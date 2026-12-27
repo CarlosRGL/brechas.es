@@ -8,7 +8,6 @@ const claude = ['160.79.104.0/21', '153.61.216.0/21']
 const listaChatgpt = 'https://openai.com/chatgpt-connectors.json'
 let chatgpt: string[] = []
 let caduca = 0
-let actualizando: Promise<string[]> | undefined
 
 function numero(ip: string) {
   if (!/^\d{1,3}(?:\.\d{1,3}){3}$/.test(ip)) return NaN
@@ -38,12 +37,6 @@ export function enRangos(ip: string, rangos: string[]) {
 
 async function rangosChatgpt() {
   if (Date.now() < caduca) return chatgpt
-  return (actualizando ??= descargarRangos().finally(() => {
-    actualizando = undefined
-  }))
-}
-
-async function descargarRangos() {
   try {
     const res = await fetch(listaChatgpt, {
       cf: { cacheEverything: true, cacheTtl: 86_400 },
@@ -52,10 +45,17 @@ async function descargarRangos() {
     } as RequestInit)
     if (!res.ok) throw Error('Rangos no disponibles')
     const { prefixes } = (await leerJson(res, 256 * 1024)) as { prefixes: { ipv4Prefix?: string }[] }
-    chatgpt = prefixes.flatMap(({ ipv4Prefix: ip }) => (typeof ip === 'string' && red(ip) ? [ip] : []))
-    if (!chatgpt.length) throw Error('No hay redes IPv4 válidas')
-    caduca = Date.now() + 86_400_000
+    const rangos = prefixes.flatMap(({ ipv4Prefix: ip }) =>
+      typeof ip === 'string' && red(ip) ? [ip] : [],
+    )
+    if (!rangos.length) throw Error('No hay redes IPv4 válidas')
+    if (!chatgpt.length || Date.now() >= caduca) {
+      chatgpt = rangos
+      caduca = Date.now() + 86_400_000
+    }
   } catch {
+    // Otra petición puede haber descargado ya una lista válida.
+    if (Date.now() < caduca) return chatgpt
     // Sin lista vigente no se conceden excepciones. Reintentar al minuto.
     chatgpt = []
     caduca = Date.now() + 60_000

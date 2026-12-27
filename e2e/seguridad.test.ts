@@ -137,25 +137,32 @@ test('el resultado de Turnstile debe corresponder al dominio y a la acción del 
   }
 })
 
-test('las consultas simultáneas comparten la lista de redes y al caducar se vuelve a validar', async () => {
+test('cada visita descarga las redes por su cuenta y solo se comparte la lista validada', async () => {
   const reloj = spyOn(Date, 'now')
   const pedir = spyOn(globalThis, 'fetch')
   const ahora = Date.now()
   const ip = '192.0.2.5'
+  const pendiente = Promise.withResolvers<Response>()
   try {
+    pedir.mockReturnValueOnce(pendiente.promise)
+    const primera = esAsistente('192.0.2.20')
     pedir.mockResolvedValueOnce(Response.json({ prefixes: [{ ipv4Prefix: '192.0.2.0/29' }] }))
-    expect(await Promise.all([esAsistente(ip), esAsistente('192.0.2.20')])).toEqual([true, false])
-    expect(pedir).toHaveBeenCalledTimes(1)
+    expect(await esAsistente(ip)).toBe(true)
+    pendiente.resolve(new Response(null, { status: 503 }))
+    expect(await primera).toBe(false)
+    expect(await esAsistente(ip)).toBe(true)
+    expect(pedir).toHaveBeenCalledTimes(2)
     reloj.mockReturnValue(ahora + 86_410_000)
     pedir.mockResolvedValueOnce(Response.json({ prefixes: [{ ipv4Prefix: '0.0.0.0/0' }] }))
     expect(await esAsistente(ip)).toBe(false)
     expect(await esAsistente(ip)).toBe(false)
-    expect(pedir).toHaveBeenCalledTimes(2)
+    expect(pedir).toHaveBeenCalledTimes(3)
     reloj.mockReturnValue(ahora + 86_480_000)
     pedir.mockResolvedValueOnce(Response.json({ prefixes: [{ ipv4Prefix: ip + '/32' }] }))
     expect(await esAsistente(ip)).toBe(true)
-    expect(pedir).toHaveBeenCalledTimes(3)
+    expect(pedir).toHaveBeenCalledTimes(4)
   } finally {
+    pendiente.resolve(new Response(null, { status: 503 }))
     pedir.mockRestore()
     reloj.mockRestore()
   }
