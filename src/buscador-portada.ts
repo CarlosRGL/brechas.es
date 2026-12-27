@@ -1,4 +1,4 @@
-import { alVolver, prepararMotor } from './cargar-motor'
+import { alVolver, marcarNuevas, prepararMotor } from './cargar-motor'
 
 // Script ligero de la portada: atajos, panel de filtros, envío a la URL canónica y carga diferida de la gráfica.
 // No importa filtros.ts para evitar un micro-chunk compartido (859 B) que forzaba 2 RTT en serie en / y /brechas/.
@@ -199,6 +199,8 @@ document.addEventListener('keydown', (event) => {
     buscar.focus()
   }
 })
+
+marcarNuevas(true)
 
 // Carga la interactividad de la gráfica solo cuando el visitante se acerca a «El contexto, en cifras».
 const grafica = document.querySelector('.columnas')

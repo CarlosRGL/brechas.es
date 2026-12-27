@@ -1,4 +1,6 @@
 import type { RegistroCliente } from 'virtual:registro-estatico'
+import ultimaAlta from 'virtual:ultima-alta'
+import { guardarVisita, leerVisita, visitar } from './data/novedades'
 
 const url = () => location.pathname + location.search
 const inicial = url()
@@ -22,4 +24,15 @@ export function alVolver() {
   if (motor) motor.alVolver()
   // Con reload, Firefox conserva los filtros marcados
   else if (url() !== inicial) location.replace(url())
+}
+
+/**
+ * Marca las brechas añadidas desde la última visita. Si no hay ninguna, no descarga nada más.
+ * Solo cuentan las visitas a la portada: quien llega a una lista filtrada puede no ver las nuevas.
+ */
+export function marcarNuevas(portada = false) {
+  const visita = visitar(leerVisita(), ultimaAlta, new Date().toDateString())
+  if (portada) guardarVisita(visita)
+  if (visita.desde < ultimaAlta)
+    void import('./novedades').then((m) => m.mostrar(visita.desde, portada)).catch(() => {})
 }
