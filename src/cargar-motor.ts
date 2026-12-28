@@ -1,6 +1,6 @@
 import type { RegistroCliente } from 'virtual:registro-estatico'
 import ultimaAlta from 'virtual:ultima-alta'
-import { guardarVisita, leerVisita, visitar } from './data/novedades'
+import { guardarVisitas, leerVisitas, visitar } from './data/novedades'
 
 const url = () => location.pathname + location.search
 const inicial = url()
@@ -31,8 +31,8 @@ export function alVolver() {
  * Solo cuentan las visitas a la portada: quien llega a una lista filtrada puede no ver las nuevas.
  */
 export function marcarNuevas(portada = false) {
-  const visita = visitar(leerVisita(), ultimaAlta, new Date().toDateString())
-  if (portada) guardarVisita(visita)
-  if (visita.desde < ultimaAlta)
-    void import('./novedades').then((m) => m.mostrar(visita.desde, portada)).catch(() => {})
+  const visitas = visitar(leerVisitas(), Date.now())
+  if (portada) guardarVisitas(visitas)
+  if (visitas.anterior < ultimaAlta)
+    void import('./novedades').then((m) => m.mostrar(visitas.anterior, portada)).catch(() => {})
 }

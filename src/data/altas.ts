@@ -9,7 +9,7 @@ interface Alta {
 
 /**
  * Las últimas fichas añadidas al registro, de la más nueva a la más antigua, con el día en que se
- * publicaron. D1 no guarda ese día, pero se deduce: ninguna ficha se añadió después de su revisión ni
+ * publicaron. Se deduce de las revisiones: ninguna ficha se añadió después de su revisión ni
  * después de las que la siguen. Así, revisar una ficha antigua no la hace pasar por nueva.
  */
 export function ultimasAltas<T extends Alta>(brechas: readonly T[], cantidad = altasCanal) {

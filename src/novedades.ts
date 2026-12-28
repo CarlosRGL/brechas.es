@@ -1,6 +1,6 @@
 // Marca en la portada y en las listas las brechas añadidas desde la última visita.
-// El archivo es igual para todos y se compara aquí: la fecha de la visita no sale del navegador.
-type Alta = [alta: number, fila: string]
+// El archivo es igual para todos y se compara aquí: la hora de la visita no sale del navegador.
+type Alta = [anadida: number, fila: string]
 
 const ca = document.documentElement.lang === 'ca'
 const resultados = document.getElementById('resultados')!
@@ -18,13 +18,13 @@ function sumar(filas: HTMLAnchorElement[]) {
   lista.append(...ausentes.sort((a, b) => dia(b).localeCompare(dia(a))))
 }
 
-export async function mostrar(desde: number, portada: boolean) {
+export async function mostrar(anterior: number, portada: boolean) {
   const res = await fetch(`${ca ? '/ca' : ''}/datos/novedades.json?v=${import.meta.env.BRECHAS_BUILD}`)
   if (!res.ok) return
   const altas: Alta[] = await res.json()
   const plantilla = document.createElement('template')
   plantilla.innerHTML = altas
-    .filter(([alta]) => alta > desde)
+    .filter(([anadida]) => anadida > anterior)
     .map(([, fila]) => fila)
     .join('')
   const filas = [...plantilla.content.querySelectorAll('a')]

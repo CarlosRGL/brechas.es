@@ -34,7 +34,7 @@ declare module 'virtual:aepd-portada' {
 }
 
 declare module 'virtual:ultima-alta' {
-  /** El `alta` de la última ficha añadida al registro. */
+  /** Cuándo se añadió la última ficha al registro, en milisegundos. */
   const ultimaAlta: number
   export default ultimaAlta
 }
@@ -47,6 +47,8 @@ declare module 'virtual:registro-estatico' {
     fechaMs: number
     /** Orden en que se añadió al registro. */
     alta: number
+    /** Cuándo se añadió. */
+    anadidaMs: number
     /** Datos que la ficha da por expuestos o posiblemente expuestos. */
     expuestos: import('./data/guias').Dato[]
     /** Días exactos documentados, o null si las fuentes no los dan. */

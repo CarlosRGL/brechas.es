@@ -30,7 +30,7 @@ function ultimaAltaPlugin() {
     resolveId: (origen) => (origen === id ? '\0' + id : undefined),
     load(origen) {
       if (origen !== '\0' + id) return
-      return `export default ${Math.max(...registroDelBuild().brechas.map((b) => b.alta))}`
+      return `export default ${Math.max(...registroDelBuild().brechas.map((b) => Date.parse(b.anadida)))}`
     },
   }
 }
@@ -82,6 +82,7 @@ function registroEstaticoPlugin() {
               fecha: b.fecha,
               fechaMs: Date.parse(b.fecha),
               alta: b.alta,
+              anadidaMs: Date.parse(b.anadida),
               riesgo: b.riesgo,
               resumen: b.resumen,
               titulo: b.titulo,

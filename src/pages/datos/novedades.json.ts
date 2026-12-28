@@ -8,5 +8,5 @@ export const prerender = true
 
 export const GET: APIRoute = ({ url }) => {
   const ca = esCa(url.pathname)
-  return Response.json(ultimasAltas(registro(ca).brechas).map((b) => [b.alta, filaBrecha(b, ca)]))
+  return Response.json(ultimasAltas(registro(ca).brechas).map((b) => [b.anadidaMs, filaBrecha(b, ca)]))
 }

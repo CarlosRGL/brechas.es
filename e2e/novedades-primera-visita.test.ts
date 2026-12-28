@@ -2,10 +2,9 @@ import { expect, spyOn, test } from 'bun:test'
 import { abrir } from './navegador'
 
 test('la primera visita se guarda sin marcar nada ni descargar las novedades', async () => {
-  const altas = (await (await fetch(new URL('/datos/novedades.json', process.env.E2E_URL))).json()) as [
-    number,
-    string,
-  ][]
+  // Lo que guardaba la versión anterior no cuenta como visita.
+  localStorage.setItem('novedades', JSON.stringify({ desde: 1, hasta: 2, dia: 'Sun Dec 27 2026' }))
+  const llegada = Date.now()
   const peticiones = spyOn(globalThis, 'fetch')
   await abrir('/')
   await Bun.sleep(100)
@@ -14,10 +13,7 @@ test('la primera visita se guarda sin marcar nada ni descargar las novedades', a
   ).toEqual([])
   peticiones.mockRestore()
   expect(document.querySelector('.nueva')).toBeNull()
-  const [[ultima]] = altas
-  expect(JSON.parse(localStorage.getItem('novedades')!)).toEqual({
-    desde: ultima,
-    hasta: ultima,
-    dia: new Date().toDateString(),
-  })
+  const { anterior, ultima } = JSON.parse(localStorage.getItem('novedades')!)
+  expect(anterior).toBe(ultima)
+  expect(ultima).toBeGreaterThanOrEqual(llegada)
 })

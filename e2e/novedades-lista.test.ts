@@ -5,7 +5,8 @@ test('en la lista completa marca las nuevas, pero no la cuenta como visita', asy
   const altas = (await (
     await fetch(new URL('/ca/datos/novedades.json', process.env.E2E_URL))
   ).json()) as [number, string][]
-  const guardada = JSON.stringify({ desde: 1, hasta: altas[7][0], dia: new Date(0).toDateString() })
+  const [anterior] = altas.find(([anadida]) => anadida < altas[6][0])!
+  const guardada = JSON.stringify({ anterior, ultima: Date.now() })
   localStorage.setItem('novedades', guardada)
   await abrir('/ca/bretxes/')
   await hasta(() => $('.nueva'))
@@ -13,7 +14,7 @@ test('en la lista completa marca las nuevas, pero no la cuenta como visita', asy
     [...document.querySelectorAll('a.row:has(.nueva)')].map((a) => a.getAttribute('href')!).toSorted(),
   ).toEqual(
     altas
-      .slice(0, 7)
+      .filter(([anadida]) => anadida > anterior)
       .map(([, fila]) => /href="(.*?)"/.exec(fila)![1])
       .toSorted(),
   )

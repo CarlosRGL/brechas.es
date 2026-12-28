@@ -17,7 +17,7 @@ const ultima = readdirSync('migrations')
 const db = aplicarMigraciones('migrations')
 const todas = (sql) => db.prepare(sql).all()
 const brechas = todas(
-  'SELECT b.*, e.ibex35, e.gran_empresa, e.publica, e.participacion_publica, e.privacidad FROM brechas b JOIN empresas e ON e.id = b.empresa ORDER BY b.fecha DESC, b.rowid DESC',
+  'SELECT b.*, e.sector, e.ibex35, e.gran_empresa, e.publica, e.participacion_publica, e.privacidad FROM brechas b JOIN empresas e ON e.id = b.empresa ORDER BY b.fecha DESC, b.rowid DESC',
 )
 const sanciones = new Map(todas('SELECT * FROM sanciones').map((s) => [slug(s), s.tipo]))
 const certificadas = new Set(todas('SELECT * FROM certificaciones').map(slug))
@@ -50,9 +50,10 @@ const criterios = [
   (b) => porCorreo.has(slug(b)),
   (b) => certificadas.has(slug(b)),
   // `bun run verificar` propone Iberdrola al buscar «iberdola» y busca «teléfono» en el MCP.
-  // Las pruebas del buscador, las instituciones y las reclamaciones usan estas fichas.
+  // Las pruebas del buscador, las instituciones, las reclamaciones y los filtros en catalán usan estas fichas.
   ...['iberdrola', 'elejido', 'forus', 'culturajove', 'nuek'].map((id) => (b) => b.empresa === id),
   (b) => slug(b) === 'diputacioncadiz-2026-11-23',
+  (b) => b.sector === 'Salud',
   (b) => /tel[eé]fono/i.test(b.datos),
 ]
 for (const cumple of criterios) {

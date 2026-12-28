@@ -2,38 +2,39 @@ import { beforeAll, expect, test } from 'bun:test'
 import { visitar } from '../src/data/novedades'
 import { $, abrir, delServidor, escribir, hasta } from './navegador'
 
-type Alta = [alta: number, fila: string]
+type Alta = [anadida: number, fila: string]
 const pedir = async (ruta: string) => (await fetch(new URL(ruta, process.env.E2E_URL))).text()
 const altas: Alta[] = []
 const guardada = () => JSON.parse(localStorage.getItem('novedades')!)
 const enlaces = (selector: string, raiz: ParentNode = document) =>
   [...raiz.querySelectorAll(selector)].map((a) => a.getAttribute('href')!)
-/** Las siete añadidas desde la visita anterior. */
-const nuevas = () => altas.slice(0, 7).map(([, fila]) => /href="(.*?)"/.exec(fila)![1])
+/** Las que se añadieron a la vez comparten hora: al menos siete son posteriores a la visita anterior. */
+const anterior = () => altas.find(([anadida]) => anadida < altas[6][0])![0]
+const nuevas = () =>
+  altas.filter(([anadida]) => anadida > anterior()).map(([, fila]) => /href="(.*?)"/.exec(fila)![1])
 let ultimas: string[]
+let llegada: number
 
 beforeAll(async () => {
   altas.push(...(JSON.parse(await pedir('/datos/novedades.json')) as Alta[]))
-  // Quien vuelve otro día cuando se han añadido siete fichas.
-  localStorage.setItem(
-    'novedades',
-    JSON.stringify({ desde: 1, hasta: altas[7][0], dia: new Date(0).toDateString() }),
-  )
+  // Quien recarga la portada en la misma visita.
+  llegada = Date.now()
+  localStorage.setItem('novedades', JSON.stringify({ anterior: anterior(), ultima: llegada }))
   ultimas = enlaces('#brechas a.row', await delServidor('/'))
   await abrir('/')
 })
 
-test('una visita dura un día y la siguiente empieza donde acabó', () => {
-  const lunes = visitar({ desde: 3, hasta: 8, dia: 'domingo' }, 12, 'lunes')
-  expect(lunes).toEqual({ desde: 8, hasta: 12, dia: 'lunes' })
-  // Al recargar, las novedades siguen ahí y se suman las que se añadan ese día.
-  expect(visitar(lunes, 14, 'lunes')).toEqual({ desde: 8, hasta: 14, dia: 'lunes' })
-  expect(visitar(lunes, 12, 'martes')).toEqual({ desde: 12, hasta: 12, dia: 'martes' })
-  expect(visitar(undefined, 12, 'lunes')).toEqual({ desde: 12, hasta: 12, dia: 'lunes' })
-})
-
-test('si el registro se numera de nuevo, no se queda sin novedades para siempre', () => {
-  expect(visitar({ desde: 800, hasta: 900, dia: 'lunes' }, 40, 'martes').desde).toBe(40)
+test('son nuevas las añadidas después de la visita anterior', () => {
+  const hora = 60 * 60 * 1000
+  const [ayer, hoy] = [100 * hora, 124 * hora]
+  const primera = visitar(undefined, ayer)
+  expect(primera).toEqual({ anterior: ayer, ultima: ayer })
+  const segunda = visitar(primera, hoy)
+  expect(segunda).toEqual({ anterior: ayer, ultima: hoy })
+  // Al recargar, o al volver tras leer una ficha, las novedades siguen ahí.
+  const recarga = visitar(segunda, hoy + hora / 2)
+  expect(recarga).toEqual({ anterior: ayer, ultima: hoy + hora / 2 })
+  expect(visitar(recarga, hoy + 2 * hora).anterior).toBe(hoy + hora / 2)
 })
 
 test('el archivo lleva las mismas fichas que el RSS y en el mismo orden, en los dos idiomas', async () => {
@@ -43,25 +44,27 @@ test('el archivo lleva las mismas fichas que el RSS y en el mismo orden, en los 
     expect(filas.map(([, fila]) => /href="(.*?)"/.exec(fila)![1])).toEqual(
       rss.map(([, url]) => new URL(url).pathname),
     )
-    expect(filas.map(([alta]) => alta)).toEqual(filas.map(([alta]) => alta).toSorted((a, b) => b - a))
+    const horas = filas.map(([anadida]) => anadida)
+    expect(horas).toEqual(horas.toSorted((a, b) => b - a))
   }
 })
 
 test('al volver marca las añadidas y suma al final las que no están entre las últimas', async () => {
   await hasta(() => $('.nueva'))
   const lista = enlaces('#brechas a.row')
-  expect(enlaces('#brechas a.row:has(.nueva)').toSorted()).toEqual(nuevas().toSorted())
+  // Suma como mucho diez.
+  const ausentes = nuevas().filter((a) => !ultimas.includes(a))
+  expect(enlaces('#brechas a.row:has(.nueva)').toSorted()).toEqual(
+    [...nuevas().filter((a) => ultimas.includes(a)), ...ausentes.slice(0, 10)].toSorted(),
+  )
   expect(lista.slice(0, ultimas.length)).toEqual(ultimas)
   expect(new Set(lista).size).toBe(lista.length)
   const dias = [...document.querySelectorAll('#brechas time')].map((time) =>
     time.getAttribute('datetime')!,
   )
   expect(dias).toEqual(dias.toSorted().toReversed())
-  expect(guardada()).toEqual({
-    desde: altas[7][0],
-    hasta: altas[0][0],
-    dia: new Date().toDateString(),
-  })
+  expect(guardada().anterior).toBe(anterior())
+  expect(guardada().ultima).toBeGreaterThanOrEqual(llegada)
 })
 
 test('las marca también en los resultados de una búsqueda y al borrarla', async () => {

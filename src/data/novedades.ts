@@ -1,36 +1,32 @@
-/** Hasta dónde había visto el registro quien vuelve a la portada. Solo se guarda en su navegador. */
+/** Cuándo se ha visitado la portada, en milisegundos. Solo se guarda en el navegador. */
 const clave = 'novedades'
+/** Recargar la página, o volver a ella antes de una hora, es la misma visita. */
+const pausa = 60 * 60 * 1000
 
-export interface Visita {
-  /** Última ficha añadida (`alta`) que había en la visita anterior. */
-  desde: number
-  /** Última que había en esta. */
-  hasta: number
-  dia: string
+export interface Visitas {
+  /** La visita anterior: son nuevas las brechas añadidas después. */
+  anterior: number
+  ultima: number
 }
 
-/**
- * Una visita dura un día: recargar la página o abrirla en otra pestaña no quita las novedades.
- * En la primera no hay ninguna.
- */
-export function visitar(anterior: Visita | undefined, hasta: number, dia: string): Visita {
-  const desde = !anterior ? hasta : anterior.dia === dia ? anterior.desde : anterior.hasta
-  // Si el registro se vuelve a numerar desde más abajo, empieza a contar desde ahí.
-  return { desde: Math.min(desde, hasta), hasta, dia }
+/** En la primera visita no hay ninguna nueva. */
+export function visitar(previas: Visitas | undefined, ahora: number): Visitas {
+  if (!previas) return { anterior: ahora, ultima: ahora }
+  return { anterior: ahora - previas.ultima > pausa ? previas.ultima : previas.anterior, ultima: ahora }
 }
 
-export function leerVisita(): Visita | undefined {
+export function leerVisitas(): Visitas | undefined {
   try {
-    const visita = JSON.parse(localStorage.getItem(clave) ?? 'null')
-    if (Number.isInteger(visita?.desde) && Number.isInteger(visita.hasta)) return visita
+    const visitas = JSON.parse(localStorage.getItem(clave) ?? 'null')
+    if (Number.isFinite(visitas?.anterior) && Number.isFinite(visitas.ultima)) return visitas
   } catch {
     return
   }
 }
 
-export function guardarVisita(visita: Visita) {
+export function guardarVisitas(visitas: Visitas) {
   try {
-    localStorage.setItem(clave, JSON.stringify(visita))
+    localStorage.setItem(clave, JSON.stringify(visitas))
   } catch {
     // Sin almacenamiento, cada visita es la primera.
   }
