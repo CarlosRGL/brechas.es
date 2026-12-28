@@ -167,7 +167,7 @@ panel.addEventListener('keydown', (event) => {
   cabecera.addEventListener('pointercancel', soltar)
 }
 
-// Cambiar de pestaña (Brechas ↔ Empresas) u orden (por fecha o por riesgo) en cliente sin tocar el Worker.
+// Cambiar de pestaña (Brechas ↔ Empresas) u orden en cliente sin tocar el Worker.
 document.addEventListener('click', (event) => {
   if (
     event.defaultPrevented ||
@@ -182,8 +182,17 @@ document.addEventListener('click', (event) => {
   const enlace = event.target.closest<HTMLAnchorElement>('#vistas a, .orden')
   if (!enlace) return
   event.preventDefault()
+  const grupo = enlace.matches('.orden') ? '.orden' : '#vistas a'
+  const posicion = [...document.querySelectorAll(grupo)].indexOf(enlace)
+  const enfocado = document.activeElement === enlace
   usar(
-    (m) => m.navegarEnlace(enlace.href),
+    async (m) => {
+      await m.navegarEnlace(enlace.href)
+      // Las pestañas y la lista se reescriben enteras: el foco vuelve al mismo enlace, que ya dice el
+      // orden nuevo, salvo que mientras tanto se haya ido a otro sitio.
+      if (enfocado && !enlace.isConnected && document.activeElement === document.body)
+        document.querySelectorAll<HTMLElement>(grupo)[posicion]?.focus({ preventScroll: true })
+    },
     () => location.assign(enlace.href),
   )
 })

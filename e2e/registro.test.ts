@@ -104,6 +104,53 @@ test('al cambiar de pestaña, «Explora el registro» enlaza a las listas de esa
   }
 })
 
+test('cada orden de las tres listas da lo mismo que el servidor', async () => {
+  const columnas = () => [...document.querySelectorAll<HTMLAnchorElement>('#resultados .orden')]
+  for (const vista of ['brechas', 'empresas', 'instituciones']) {
+    if (vista !== 'brechas') {
+      $(`#vistas a[href^="/${vista}/"]`).click()
+      await hasta(() => location.pathname === `/${vista}/`)
+    }
+    const porDefecto = fichas()
+    const vistos = new Set<string>()
+    expect(columnas()).toHaveLength(3)
+    // La segunda pulsación invierte el sentido. La última columna deja un orden válido en la siguiente lista.
+    for (const i of [0, 0, 1, 1, 2, 2]) {
+      const destino = new URL(columnas()[i].href)
+      columnas()[i].click()
+      await hasta(() => location.search === destino.search)
+      expect(columnas()[i].matches('.activo')).toBe(true)
+      expect(fichas().toSorted()).toEqual(porDefecto.toSorted())
+      vistos.add(location.search)
+      await comoElServidor()
+      const servidor = await delServidor(location.pathname + location.search)
+      expect($('#resultados .head').innerHTML).toBe($('#resultados .head', servidor).innerHTML)
+    }
+    expect(vistos.size).toBe(6)
+  }
+  $('#vistas a[href^="/brechas/"]').click()
+  await hasta(() => location.pathname === '/brechas/')
+})
+
+test('al ordenar o cambiar de pestaña con el teclado, el foco sigue en el mismo enlace', async () => {
+  for (const [grupo, i] of [
+    ['#resultados .orden', 1],
+    ['#vistas a', 1],
+    ['#resultados .orden', 1],
+  ] as const) {
+    const enlace = () => document.querySelectorAll<HTMLAnchorElement>(grupo)[i]
+    const pulsado = enlace()
+    pulsado.focus()
+    pulsado.click()
+    await hasta(() => !pulsado.isConnected && document.activeElement === enlace())
+  }
+  expect(document.activeElement!.getAttribute('aria-label')).toBe(
+    'Brechas, de más a menos. Cambiar orden',
+  )
+  $('#vistas a[href^="/brechas/"]').click()
+  await hasta(() => location.pathname === '/brechas/')
+})
+
 test('sin resultados propone la empresa parecida', async () => {
   $('#limpiar').click()
   await hasta(() => location.pathname + location.search === '/brechas/')

@@ -6,15 +6,13 @@ import {
   esInstitucion,
   esVista,
   leer,
-  ordenar,
-  ordenarEntidades,
   resumirLista,
   ruta,
   textosListado,
   type Filtros,
-  type Orden,
   type Vista,
 } from './data/filtros'
+import { columnasBrechas, columnasEntidades, ordenar, type Orden } from './data/columnas'
 import { riesgos, type Distintivos, type Riesgo, type Empresa } from './data/registro'
 import { contiene, normalizar, palabras } from './data/busqueda'
 import { filasBrechas, filasEmpresas, gruposExplorar, pestanas } from './data/filas'
@@ -151,7 +149,7 @@ function filtrarLocal(datos: DatosLocales, filtros: Filtros) {
     if (!encaja(b.texto)) continue
     filtradas.push(b)
   }
-  return ordenar(filtradas, filtros.orden)
+  return filtradas
 }
 
 function renderLocal(datos: DatosLocales, vista: Vista, filtros: Filtros) {
@@ -184,9 +182,14 @@ function renderLocal(datos: DatosLocales, vista: Vista, filtros: Filtros) {
     const empresas = datos.empresasOrdenadas.filter(
       (e) => ids.has(e.id) && esInstitucion(e) === (vista === 'instituciones'),
     )
-    resultadosHtml = filasEmpresas(ordenarEntidades(empresas, filtros.orden, ca), vista, filtros, ca)
+    resultadosHtml = filasEmpresas(
+      ordenar(columnasEntidades, empresas, filtros.orden, ca),
+      vista,
+      filtros,
+      ca,
+    )
   } else {
-    resultadosHtml = filasBrechas(filtradas, filtros, 6, ca)
+    resultadosHtml = filasBrechas(ordenar(columnasBrechas, filtradas, filtros.orden, ca), filtros, 6, ca)
   }
 
   const vistasHtml = pestanas(vista, filtros, recuento, ca)
@@ -358,7 +361,7 @@ export function navegarEnlace(href: string) {
   if (!esVista(vista)) return location.assign(href)
   const estado = leer(partes.slice(1).join('/'), destino.searchParams, vista)
   if (!estado) return location.assign(href)
-  void actualizar(false, false, { vista, filtros: estado })
+  return actualizar(false, false, { vista, filtros: estado })
 }
 
 export function alVolver() {

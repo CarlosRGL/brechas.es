@@ -1,19 +1,11 @@
 import { completarBrecha, leerDetalles, leerIndice, type Entrada, type Indice } from './almacen'
 import { categoriaPorClave, expone } from './categorias'
+import { columnasBrechas, columnasEntidades, ordenar } from './columnas'
 import { contiene, normalizar, palabras } from './busqueda'
 import { filasBrechas, filasEmpresas, gruposExplorar } from './filas'
 import { sinResultados } from './sin-resultados'
-import {
-  claveSector,
-  contar,
-  esInstitucion,
-  ordenar,
-  ordenarEntidades,
-  textosListado,
-  type Filtros,
-  type Vista,
-} from './filtros'
-import { graves, type Brecha, type Empresa, type Resumen } from './registro'
+import { claveSector, contar, esInstitucion, textosListado, type Filtros, type Vista } from './filtros'
+import { graves, type Brecha, type Resumen } from './registro'
 
 /** Las de mayor riesgo del último mes. Con el mismo riesgo, primero la más reciente. */
 export function masGraves(brechas: Entrada[]): Resumen[] {
@@ -67,9 +59,10 @@ function textoDe(b: Entrada) {
   return texto
 }
 
+/** Del aviso más reciente al más antiguo. El orden lo pone la lista. */
 function filtrarEn(
   idx: Indice,
-  { anio, riesgo, sector: clave, dato, reiteradas, q, orden }: Filtros,
+  { anio, riesgo, sector: clave, dato, reiteradas, q }: Filtros,
 ): Entrada[] {
   const buscadas = palabras(q)
   const encaja = contiene(buscadas)
@@ -78,10 +71,10 @@ function filtrarEn(
   if (clave && !sector) return []
   if (dato && !categoria) return []
   const origen = anio ? (idx.porAnio().get(anio) ?? []) : idx.brechas
-  if (!riesgo && !sector && !categoria && !reiteradas && !buscadas.length) return ordenar(origen, orden)
+  if (!riesgo && !sector && !categoria && !reiteradas && !buscadas.length) return origen
 
   const repetidas = reiteradas ? idx.reiteradas() : undefined
-  const resultado = origen.filter(
+  return origen.filter(
     (b) =>
       (!riesgo || b.riesgo === riesgo) &&
       (!sector || idx.entidades.get(b.empresa)!.sector === sector) &&
@@ -89,7 +82,6 @@ function filtrarEn(
       (!repetidas || repetidas.has(b.empresa)) &&
       (!buscadas.length || encaja(textoDe(b))),
   )
-  return ordenar(resultado, orden)
 }
 
 // Las respuestas completas y parciales comparten las mismas filas y recuentos.
@@ -99,7 +91,7 @@ export async function listado(vista: Vista, filtros: Filtros, ca = false) {
   const listaSectores = indice.sectores()
   const recuento = contar(brechas)
   const textos = textosListado(vista, filtros, listaSectores, recuento, ca)
-  let entidades: Empresa[] = []
+  let enlaces: string[] = []
   let resultados: string
   if (!recuento[vista]) {
     const todas = indice.empresasOrdenadas()
@@ -110,20 +102,24 @@ export async function listado(vista: Vista, filtros: Filtros, ca = false) {
         : brechas.length
     resultados = sinResultados(vista, filtros, todas, sinFiltros, recuento, ca)
   } else if (vista === 'brechas') {
-    resultados = filasBrechas(brechas, filtros, 6, ca)
+    const filas = ordenar(columnasBrechas, brechas, filtros.orden, ca)
+    enlaces = filas.map((b) => `/brecha/${b.slug}/`)
+    resultados = filasBrechas(filas, filtros, 6, ca)
   } else {
     const ids = new Set(brechas.map((b) => b.empresa))
     const encontradas = indice
       .empresasOrdenadas()
       .filter((e) => ids.has(e.id) && esInstitucion(e) === (vista === 'instituciones'))
-    entidades = ordenarEntidades(encontradas, filtros.orden, ca)
-    resultados = filasEmpresas(entidades, vista, filtros, ca)
+    const filas = ordenar(columnasEntidades, encontradas, filtros.orden, ca)
+    enlaces = filas.map((e) => `/empresa/${e.id}/`)
+    resultados = filasEmpresas(filas, vista, filtros, ca)
   }
   return {
     ...textos,
     indice,
     brechas,
-    empresas: entidades,
+    /** Las fichas de la lista, en su orden. */
+    enlaces,
     recuento,
     sectores: listaSectores,
     resultados,

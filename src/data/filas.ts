@@ -1,15 +1,5 @@
-import {
-  cabecera,
-  cabeceraEntidades,
-  contar,
-  ordenDe,
-  ruta,
-  sustantivo,
-  vistas,
-  type Filtros,
-  type Recuento,
-  type Vista,
-} from './filtros'
+import { cabecera, ordenDe } from './columnas'
+import { contar, ruta, sustantivo, vistas, type Filtros, type Recuento, type Vista } from './filtros'
 import { categoriasDato, claveDeCategoria } from './categorias'
 import { claveSector, elegirIdioma, nivel, localizar, sectorLocal } from './idioma'
 import { esc } from './html'
@@ -183,12 +173,15 @@ function fila(dato: Caso | Empresa, inmediata: boolean, ca: boolean) {
 /** Una fila suelta, para las que se suman a la portada (`src/novedades.ts`). */
 export const filaBrecha = (brecha: Caso, ca: boolean) => fila(brecha, false, ca)
 
+const cabeceraDe = (vista: Vista, filtros: Filtros, ca: boolean) =>
+  cabecera(vista, filtros.orden, (orden) => ruta(vista, { ...filtros, orden }, ca), ca)
+
 export function filasBrechas(brechas: Caso[], filtros: Filtros = {}, inmediatas = 6, ca = false) {
   const filas = brechas.map((b, i) => fila(b, i < inmediatas, ca)).join('')
-  return `<div id="brechas">${leyendaHtml(brechas, ca)}${cabecera(filtros, ca)}${filas}</div>`
+  return `<div id="brechas">${leyendaHtml(brechas, ca)}${cabeceraDe('brechas', filtros, ca)}${filas}</div>`
 }
 
 export function filasEmpresas(empresas: Empresa[], vista: Vista, filtros: Filtros = {}, ca = false) {
   const filas = empresas.map((e, i) => fila(e, i < 6, ca)).join('')
-  return `<div id="empresas">${leyendaHtml(empresas, ca)}${cabeceraEntidades(vista, filtros, ca)}${filas}</div>`
+  return `<div id="empresas">${leyendaHtml(empresas, ca)}${cabeceraDe(vista, filtros, ca)}${filas}</div>`
 }

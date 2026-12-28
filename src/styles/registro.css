@@ -892,7 +892,8 @@ input[type='checkbox'] {
   /* Sin columnas, la cabecera solo sirve para ordenar. */
   #brechas .head {
     display: flex;
-    gap: 20px;
+    /* Las tres columnas caben en una línea desde 320 px. */
+    gap: clamp(10px, 18vw - 48px, 20px);
     min-height: 48px;
     padding: 0;
   }

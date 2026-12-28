@@ -3,7 +3,6 @@ import { createRequire } from 'node:module'
 import { esAsistente } from '../src/data/asistentes'
 import { leerCuerpo } from '../src/data/cuerpo'
 import { filasBrechas, filasEmpresas } from '../src/data/filas'
-import { cabecera } from '../src/data/filtros'
 import { esPersona } from '../src/data/turnstile'
 
 const pedir = (ruta: string, opciones?: RequestInit) =>
@@ -201,7 +200,7 @@ test('las filas escapan los textos y los atributos también al reutilizarlas', (
 })
 
 test('la cabecera de ordenación escapa los enlaces generados con los filtros', () => {
-  const html = cabecera({ sector: 'salud" onclick="alert(1)', dato: "dni' prueba='x", q: 'a&b' })
+  const html = filasBrechas([], { sector: 'salud" onclick="alert(1)', dato: "dni' prueba='x", q: 'a&b' })
   expect(html).toContain(
     'href="/brechas/sector-salud&quot; onclick=&quot;alert(1)/dato-dni&#x27; prueba=&#x27;x/?q=a%26b&amp;orden=antiguas"',
   )
