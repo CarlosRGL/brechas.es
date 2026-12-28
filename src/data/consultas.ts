@@ -8,6 +8,7 @@ import {
   contar,
   esInstitucion,
   ordenar,
+  ordenarEntidades,
   textosListado,
   type Filtros,
   type Vista,
@@ -112,10 +113,11 @@ export async function listado(vista: Vista, filtros: Filtros, ca = false) {
     resultados = filasBrechas(brechas, filtros, 6, ca)
   } else {
     const ids = new Set(brechas.map((b) => b.empresa))
-    entidades = indice
+    const encontradas = indice
       .empresasOrdenadas()
       .filter((e) => ids.has(e.id) && esInstitucion(e) === (vista === 'instituciones'))
-    resultados = filasEmpresas(entidades, vista, ca)
+    entidades = ordenarEntidades(encontradas, filtros.orden, ca)
+    resultados = filasEmpresas(entidades, vista, filtros, ca)
   }
   return {
     ...textos,

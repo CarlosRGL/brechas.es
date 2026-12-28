@@ -949,9 +949,16 @@ input[type='checkbox'] {
     height: 26px;
   }
   #empresas .grid {
-    grid-template-columns: 1fr 18% 29% 15px;
+    grid-template-columns: 1fr 21% 29% 15px;
     column-gap: 0;
     padding: 0;
+  }
+  #empresas .orden {
+    gap: 2px;
+    font-size: 12px;
+  }
+  #empresas .orden:not(:first-child) {
+    justify-self: center;
   }
   #empresas .grid > :nth-child(2) {
     text-align: center;

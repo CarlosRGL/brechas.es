@@ -7,7 +7,7 @@ import { renderParcial } from '../../data/parcial'
 
 export const prerender = false
 
-const filtros = leer(sinIdioma(Astro.url.pathname).split('/').slice(2).join('/'), Astro.url.searchParams)
+const filtros = leer(sinIdioma(Astro.url.pathname).split('/').slice(2).join('/'), Astro.url.searchParams, 'empresas')
 if (!filtros || !(await existeSector(filtros.sector))) return new Response(null, { status: 404 })
 if (!esCanonica(Astro.url, 'empresas', filtros)) return Astro.redirect(ruta('empresas', filtros, esCa(Astro.url.pathname)), 301)
 if (Astro.request.headers.get('X-Parcial') === '1')

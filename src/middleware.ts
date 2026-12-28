@@ -2,7 +2,7 @@ import { defineMiddleware } from 'astro:middleware'
 import { waitUntil } from 'cloudflare:workers'
 import { version } from './data/almacen'
 import { sinIdioma } from './data/idioma'
-import { ordenDe } from './data/filtros'
+import { ordenDe, type Vista } from './data/filtros'
 import { origenTurnstile } from './data/turnstile'
 import serif from './fonts/RegistroSerif.woff2?url'
 import sans from './fonts/RegistroSans.woff2?url'
@@ -220,7 +220,7 @@ export const onRequest = defineMiddleware(async ({ isPrerendered, request, url }
     // Solo cuentan los parámetros que cambian la página. El ETag distingue también la ruta y el orden.
     clave = new URL(url)
     clave.search = ''
-    const orden = lista && ordenDe(url.searchParams.get('orden'))
+    const orden = lista && ordenDe(url.searchParams.get('orden'), ruta.split('/')[1] as Vista)
     if (orden) clave.searchParams.set('orden', orden)
     if (parcial) clave.searchParams.set('_parcial', '1')
     if (!parcial && !esAviso)

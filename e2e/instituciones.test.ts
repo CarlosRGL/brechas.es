@@ -35,3 +35,113 @@ test('al quitar los filtros salen las brechas que se anuncian, aunque sean de la
   expect(enlace.parentElement!.textContent).toBe('Quitar los filtros y ver 1 brecha')
   expect(filas(await delServidor(enlace.getAttribute('href')!))).toHaveLength(1)
 })
+
+const datos = (raiz: ParentNode = document) =>
+  [...raiz.querySelectorAll('#empresas a.row')].map((fila) => ({
+    nombre: $('strong', fila).textContent!,
+    brechas: parseInt(fila.children[1].textContent!),
+    aviso: $('time', fila).getAttribute('datetime')!,
+  }))
+const columna = (nombre: string) =>
+  [...document.querySelectorAll<HTMLAnchorElement>('#empresas .orden')].find((a) =>
+    a.textContent!.startsWith(nombre),
+  )!
+const ordenado = <T>(valores: T[], comparar: (a: T, b: T) => number) =>
+  expect(valores).toEqual(valores.toSorted(comparar))
+const alfabetico = new Intl.Collator('es').compare
+
+test('las empresas se ordenan por nombre, brechas y último aviso, igual que en el servidor', async () => {
+  $('#borrar').click()
+  await hasta(() => !location.search)
+  pestania('empresas').click()
+  await hasta(() => location.pathname === '/empresas/' && $('#empresas'))
+  const total = datos().length
+  expect(filas()).toEqual(filas(await delServidor('/empresas/')))
+  ordenado(
+    datos().map((e) => e.aviso),
+    (a, b) => (a < b ? 1 : a > b ? -1 : 0),
+  )
+  expect(columna('Último aviso').classList.contains('activo')).toBe(true)
+
+  for (const [nombre, orden, comprobar] of [
+    [
+      'Nombre',
+      'a-z',
+      () =>
+        ordenado(
+          datos().map((e) => e.nombre),
+          alfabetico,
+        ),
+    ],
+    [
+      'Nombre',
+      'z-a',
+      () =>
+        ordenado(
+          datos().map((e) => e.nombre),
+          (a, b) => alfabetico(b, a),
+        ),
+    ],
+    [
+      'Brechas',
+      'mas-brechas',
+      () =>
+        ordenado(
+          datos().map((e) => e.brechas),
+          (a, b) => b - a,
+        ),
+    ],
+    [
+      'Brechas',
+      'menos-brechas',
+      () =>
+        ordenado(
+          datos().map((e) => e.brechas),
+          (a, b) => a - b,
+        ),
+    ],
+    [
+      'Último aviso',
+      '',
+      () =>
+        ordenado(
+          datos().map((e) => e.aviso),
+          (a, b) => (a < b ? 1 : a > b ? -1 : 0),
+        ),
+    ],
+    [
+      'Último aviso',
+      'antiguas',
+      () =>
+        ordenado(
+          datos().map((e) => e.aviso),
+          (a, b) => (a < b ? -1 : a > b ? 1 : 0),
+        ),
+    ],
+  ] as const) {
+    columna(nombre).click()
+    await hasta(() => (new URLSearchParams(location.search).get('orden') ?? '') === orden)
+    expect(datos()).toHaveLength(total)
+    comprobar()
+    const servidor = await delServidor(location.pathname + location.search)
+    expect(filas()).toEqual(filas(servidor))
+    expect($('#empresas .head').innerHTML).toBe($('#empresas .head', servidor).innerHTML)
+    expect(columna(nombre).classList.contains('activo')).toBe(true)
+  }
+})
+
+test('el orden se conserva al cambiar de lista solo si existe en ella', async () => {
+  expect(pestania('brechas').getAttribute('href')).toBe('/brechas/?orden=antiguas')
+  columna('Nombre').click()
+  await hasta(() => location.search === '?orden=a-z')
+  expect(pestania('brechas').getAttribute('href')).toBe('/brechas/')
+  expect(pestania('instituciones').getAttribute('href')).toBe('/instituciones/?orden=a-z')
+  // Al buscar tampoco se pierde.
+  escribir($<HTMLInputElement>('#buscar'), 'a')
+  await hasta(() => new URLSearchParams(location.search).get('q') === 'a')
+  expect(new URLSearchParams(location.search).get('orden')).toBe('a-z')
+
+  const conOtro = await delServidor('/empresas/?orden=mayor-riesgo')
+  expect(filas(conOtro)).toEqual(filas(await delServidor('/empresas/')))
+  expect(conOtro.querySelector('input[name="orden"]')).toBeNull()
+})

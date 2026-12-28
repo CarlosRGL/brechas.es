@@ -7,6 +7,7 @@ import {
   esVista,
   leer,
   ordenar,
+  ordenarEntidades,
   resumirLista,
   ruta,
   textosListado,
@@ -22,7 +23,7 @@ import { enCa, sinIdioma, idioma } from './data/idioma'
 import { sinResultados } from './data/sin-resultados'
 import { conMarca } from './data/textos'
 
-const { ca, lang, enlace } = idioma(location)
+const { ca, enlace } = idioma(location)
 const inicio = enlace('/')
 const cambio = document.querySelector<HTMLAnchorElement>('#idioma')!
 function actualizarIdioma(url: string) {
@@ -57,6 +58,7 @@ interface BrechaLocal extends Distintivos {
 
 interface DatosLocales {
   brechas: BrechaLocal[]
+  /** Según su último aviso, primero el más reciente. */
   empresasOrdenadas: Empresa[]
   repetidas: Set<string>
   sectores: string[]
@@ -69,14 +71,15 @@ export function iniciar(indice: Promise<RegistroCliente | null>) {
     .then((raw) => {
       if (!raw) return null
       const conteo = new Int32Array(raw.e.length)
-      const ultima = new Array<string>(raw.e.length).fill('')
+      // Las brechas vienen de la más reciente a la más antigua: la primera de cada entidad es la última.
+      const ultimas = new Map<number, string>()
       const clavesSector = raw.e.map((e) => claveSector(e[6]))
       const brechas: BrechaLocal[] = new Array(raw.b.length)
       for (let i = 0; i < raw.b.length; i++) {
         const [ei, fechaIso, riesgoIdx, resumen, extraNorm, revisar, letras] = raw.b[i]
         const [id, nombre, ibex35, gran_empresa, publica, participacion_publica] = raw.e[ei]
         conteo[ei]++
-        if (!ultima[ei]) ultima[ei] = fechaIso
+        if (!ultimas.has(ei)) ultimas.set(ei, fechaIso)
         brechas[i] = {
           empresa: id,
           nombre,
@@ -95,9 +98,7 @@ export function iniciar(indice: Promise<RegistroCliente | null>) {
       }
       const repetidas = new Set<string>()
       const empresasOrdenadas: Empresa[] = []
-      const alfabetico = new Intl.Collator(lang).compare
-      for (let i = 0; i < raw.e.length; i++) {
-        if (!conteo[i]) continue
+      for (const [i, ultima] of ultimas) {
         const [id, nombre, ibex35, gran_empresa, publica, participacion_publica] = raw.e[i]
         if (conteo[i] > 1) repetidas.add(id)
         empresasOrdenadas.push({
@@ -108,10 +109,9 @@ export function iniciar(indice: Promise<RegistroCliente | null>) {
           publica,
           participacion_publica,
           brechas: conteo[i],
-          ultima: ultima[i],
+          ultima,
         })
       }
-      empresasOrdenadas.sort((a, b) => alfabetico(a.nombre, b.nombre))
       return { brechas, empresasOrdenadas, repetidas, sectores: [...new Set(raw.e.map((e) => e[6]))] }
     })
     .catch(() => null)
@@ -135,7 +135,7 @@ function fijarOrden(orden?: Orden) {
 
 function filtrosFormulario(): Filtros {
   const campos = new FormData(buscador) as unknown as Record<string, string>
-  return leer('', new URLSearchParams(campos))!
+  return leer('', new URLSearchParams(campos), vistaActual())!
 }
 
 function filtrarLocal(datos: DatosLocales, filtros: Filtros) {
@@ -184,7 +184,7 @@ function renderLocal(datos: DatosLocales, vista: Vista, filtros: Filtros) {
     const empresas = datos.empresasOrdenadas.filter(
       (e) => ids.has(e.id) && esInstitucion(e) === (vista === 'instituciones'),
     )
-    resultadosHtml = filasEmpresas(empresas, vista, ca)
+    resultadosHtml = filasEmpresas(ordenarEntidades(empresas, filtros.orden, ca), vista, filtros, ca)
   } else {
     resultadosHtml = filasBrechas(filtradas, filtros, 6, ca)
   }
@@ -246,6 +246,8 @@ const guardarPortada = () => {
       for (const [el, nodos] of guardados) el.replaceChildren(...nodos)
       document.getElementById('total')!.textContent = ''
       document.title = titulo
+      buscador.action = ruta('brechas', {}, ca)
+      fijarOrden()
       actualizarIdioma(url)
       aplicarSeo(descripcion, false, canonical)
       document.querySelector<HTMLElement>('.todas')!.hidden = false
@@ -285,6 +287,7 @@ export async function actualizar(
     ? (leer(
         sinIdioma(location.pathname).split('/').filter(Boolean).slice(1).join('/'),
         new URLSearchParams(location.search),
+        vistaFinal,
       ) ?? filtros)
     : filtros
   const lista = renderLocal(datos, vistaFinal, filtrosFinal)
@@ -329,7 +332,7 @@ export async function actualizar(
   actualizarIdioma(url)
   buscador.action = ruta(vistaFinal, {}, ca)
   marcarMenu(vistaFinal)
-  fijarOrden(vistaFinal === 'brechas' ? filtrosFinal.orden : undefined)
+  fijarOrden(filtrosFinal.orden)
   filtrar.classList.toggle('active', filtrosSelect.some((f) => f.value) || reiteradas.checked)
   if (actual !== url) {
     actual = url
@@ -353,7 +356,7 @@ export function navegarEnlace(href: string) {
   const partes = sinIdioma(destino.pathname).split('/').filter(Boolean)
   const [vista] = partes
   if (!esVista(vista)) return location.assign(href)
-  const estado = leer(partes.slice(1).join('/'), destino.searchParams)
+  const estado = leer(partes.slice(1).join('/'), destino.searchParams, vista)
   if (!estado) return location.assign(href)
   void actualizar(false, false, { vista, filtros: estado })
 }
@@ -369,8 +372,9 @@ export function alVolver() {
   }
   const partes = sinIdioma(location.pathname).split('/').filter(Boolean)
   const [vista] = partes
-  const estado = leer(partes.slice(1).join('/'), new URLSearchParams(location.search))
-  if (!esVista(vista) || !estado) return location.reload()
+  const estado =
+    esVista(vista) && leer(partes.slice(1).join('/'), new URLSearchParams(location.search), vista)
+  if (!estado) return location.reload()
   buscador.action = ruta(vista, {}, ca)
   buscar.value = estado.q ?? ''
   year.value = estado.anio ?? ''
@@ -378,6 +382,6 @@ export function alVolver() {
   sector.value = estado.sector ?? ''
   dato.value = estado.dato ?? ''
   reiteradas.checked = !!estado.reiteradas
-  fijarOrden(vista === 'brechas' ? estado.orden : undefined)
+  fijarOrden(estado.orden)
   void actualizar(false, true, { vista, filtros: estado })
 }

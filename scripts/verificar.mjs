@@ -608,6 +608,17 @@ if (host) {
     'Orden por riesgo',
   )
 
+  // Las entidades siguen el orden de las brechas: primero, la que tiene el aviso más reciente.
+  const porAviso = await (await pedir(ruta('empresas', {}))).text()
+  const enLista = [...porAviso.matchAll(/<a class="row[^>]*href="\/empresa\/([^/]+)\/"/g)].map(([, id]) => id)
+  assert.ok(enLista.length, 'Lista de empresas')
+  const incluidas = new Set(enLista)
+  assert.deepEqual(
+    enLista,
+    [...new Set(brechas.map((b) => b.empresa))].filter((id) => incluidas.has(id)),
+    'Empresas por último aviso',
+  )
+
   // Cada combinación de filtros tiene una sola URL.
   const combinada = ruta('brechas', { anio: '2026', riesgo: 'Alto', q: 'dni' })
   for (const [origen, destino] of [

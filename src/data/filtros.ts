@@ -4,10 +4,17 @@ import { claveSector, elegirIdioma, localizar, nivel, sectorLocal, esCa } from '
 import { articleData, fecha, riesgos, type Distintivos, type Resumen, type Riesgo } from './registro.ts'
 import { de, elegir, limites, porRiesgo } from './textos.ts'
 
-const ordenes = ['antiguas', 'mayor-riesgo', 'menor-riesgo'] as const
-/** Orden de la lista de brechas. Sin valor, de la más reciente a la más antigua. */
-export type Orden = (typeof ordenes)[number]
-export const ordenDe = (valor?: string | null) => ordenes.find((orden) => orden === valor)
+const ordenesEntidades = ['antiguas', 'a-z', 'z-a', 'mas-brechas', 'menos-brechas'] as const
+const ordenes = {
+  brechas: ['antiguas', 'mayor-riesgo', 'menor-riesgo'],
+  empresas: ordenesEntidades,
+  instituciones: ordenesEntidades,
+} as const
+/** Orden de una lista. Sin valor, del aviso más reciente al más antiguo. */
+export type Orden = (typeof ordenes)[Vista][number]
+/** Cada lista tiene sus columnas: un orden de otra se ignora. */
+export const ordenDe = (valor: string | null | undefined, vista: Vista): Orden | undefined =>
+  ordenes[vista].find((orden) => orden === valor)
 
 /** Cada combinación de filtros tiene una única URL: /brechas/2026/riesgo-alto/sector-salud/reiteradas/?q=dni */
 export interface Filtros {
@@ -54,10 +61,14 @@ export function ruta(
 }
 
 /** Filtros de una URL. Devuelve null si el camino no existe. */
-export function leer(camino: string | undefined, query: URLSearchParams): Filtros | null {
+export function leer(
+  camino: string | undefined,
+  query: URLSearchParams,
+  vista: Vista = 'brechas',
+): Filtros | null {
   const filtros: Filtros = {
     q: query.get('q')?.trim().slice(0, 100) || undefined,
-    orden: ordenDe(query.get('orden')),
+    orden: ordenDe(query.get('orden'), vista),
   }
   for (const parte of camino?.split('/').filter(Boolean) ?? []) {
     const riesgo = parte.startsWith('riesgo-') && riesgoDe(parte.slice(7))
@@ -98,61 +109,103 @@ export function ordenar<T extends { fecha: string; riesgo: Riesgo }>(brechas: T[
   return [...brechas].sort((a, b) => sentido * (riesgos.indexOf(a.riesgo) - riesgos.indexOf(b.riesgo)))
 }
 
+const alfabetico = /* @__PURE__ */ new Intl.Collator('es').compare
+const alfabeticoCa = /* @__PURE__ */ new Intl.Collator('ca').compare
+
+/** Recibe las entidades según su último aviso, primero el más reciente: en los empates se conserva. */
+export function ordenarEntidades<T extends { nombre: string; brechas: number }>(
+  entidades: T[],
+  orden?: Orden,
+  ca = false,
+): T[] {
+  if (!orden) return entidades
+  if (orden === 'antiguas') return entidades.toReversed()
+  if (orden === 'mas-brechas') return entidades.toSorted((a, b) => b.brechas - a.brechas)
+  if (orden === 'menos-brechas') return entidades.toSorted((a, b) => a.brechas - b.brechas)
+  const comparar = ca ? alfabeticoCa : alfabetico
+  const sentido = orden === 'z-a' ? -1 : 1
+  return entidades.toSorted((a, b) => sentido * comparar(a.nombre, b.nombre))
+}
+
+interface Columna {
+  nombre: string
+  /** Los dos órdenes de la columna, con su descripción. El primero es el que se aplica al elegirla. */
+  sentidos: [orden: Orden | undefined, detalle: string][]
+  /** El que lleva la flecha hacia arriba. */
+  ascendente: Orden
+}
+
+/** Título de una columna que ordena la lista y, si ya lo hace, le da la vuelta. */
+function titular(
+  vista: Vista,
+  filtros: Filtros,
+  { nombre, sentidos, ascendente }: Columna,
+  ca: boolean,
+) {
+  const t = elegirIdioma(ca)
+  const actual = sentidos.findIndex(([orden]) => orden === filtros.orden)
+  const [siguiente, detalle] = sentidos[actual === 0 ? 1 : 0]
+  const etiqueta =
+    actual < 0
+      ? `${t('Ordenar por', 'Ordena per')} ${nombre.toLowerCase()}, ${detalle}`
+      : `${nombre}, ${sentidos[actual][1]}. ${t('Cambiar orden', 'Canvia l’ordre')}`
+  const clases = actual < 0 ? '' : filtros.orden === ascendente ? ' activo asc' : ' activo'
+  return `<a class="orden${clases}" href="${esc(ruta(vista, { ...filtros, orden: siguiente }, ca))}" aria-label="${etiqueta}">${nombre} <span class="ic ic-down ic-14" aria-hidden="true"></span></a>`
+}
+
 /** Cabecera de la lista de brechas, la misma en las páginas y en el buscador del navegador. */
 export function cabecera(filtros: Filtros, ca = false) {
   const t = elegirIdioma(ca)
-  const { orden } = filtros
-  const segunRiesgo = orden === 'mayor-riesgo' || orden === 'menor-riesgo'
-  const enlace = (texto: string, clases: string, siguiente: Orden | undefined, etiqueta: string) =>
-    `<a class="orden${clases}" href="${esc(ruta('brechas', { ...filtros, orden: siguiente }, ca))}" aria-label="${etiqueta}">${texto} <span class="ic ic-down ic-14" aria-hidden="true"></span></a>`
-  const columnaFecha = segunRiesgo
-    ? enlace(
-        t('Fecha', 'Data'),
-        '',
-        undefined,
-        t('Ordenar por fecha, más recientes primero', 'Ordena per data, les més recents primer'),
-      )
-    : orden
-      ? enlace(
-          t('Fecha', 'Data'),
-          ' activo asc',
-          undefined,
-          t(
-            'Fecha, más antiguas primero. Cambiar orden',
-            'Data, les més antigues primer. Canvia l’ordre',
-          ),
-        )
-      : enlace(
-          t('Fecha', 'Data'),
-          ' activo',
-          'antiguas',
-          t(
-            'Fecha, más recientes primero. Cambiar orden',
-            'Data, les més recents primer. Canvia l’ordre',
-          ),
-        )
-  const riesgo = !segunRiesgo
-    ? enlace(
-        t('Riesgo', 'Risc'),
-        '',
-        'mayor-riesgo',
-        t('Ordenar por riesgo, de mayor a menor', 'Ordena per risc, de més alt a més baix'),
-      )
-    : orden === 'menor-riesgo'
-      ? enlace(
-          t('Riesgo', 'Risc'),
-          ' activo asc',
-          'mayor-riesgo',
-          t('Riesgo, de menor a mayor. Cambiar orden', 'Risc, de més baix a més alt. Canvia l’ordre'),
-        )
-      : enlace(
-          t('Riesgo', 'Risc'),
-          ' activo',
-          'menor-riesgo',
-          t('Riesgo, de mayor a menor. Cambiar orden', 'Risc, de més alt a més baix. Canvia l’ordre'),
-        )
+  const fecha: Columna = {
+    nombre: t('Fecha', 'Data'),
+    sentidos: [
+      [undefined, t('más recientes primero', 'les més recents primer')],
+      ['antiguas', t('más antiguas primero', 'les més antigues primer')],
+    ],
+    ascendente: 'antiguas',
+  }
+  const riesgo: Columna = {
+    nombre: t('Riesgo', 'Risc'),
+    sentidos: [
+      ['mayor-riesgo', t('de mayor a menor', 'de més alt a més baix')],
+      ['menor-riesgo', t('de menor a mayor', 'de més baix a més alt')],
+    ],
+    ascendente: 'menor-riesgo',
+  }
   // El botón abre AyudaRiesgo.astro, que queda fuera de la lista porque el buscador la reescribe.
-  return `<div class="head grid">${columnaFecha}<span>Empresa</span><span class="data">${t('Datos afectados', 'Dades afectades')}</span><span class="col-riesgo">${riesgo}<button type="button" class="ayuda" popovertarget="ayuda-riesgo" aria-label="${t('Qué significa el riesgo', 'Què significa el risc')}">?</button></span></div>`
+  return `<div class="head grid">${titular('brechas', filtros, fecha, ca)}<span>Empresa</span><span class="data">${t('Datos afectados', 'Dades afectades')}</span><span class="col-riesgo">${titular('brechas', filtros, riesgo, ca)}<button type="button" class="ayuda" popovertarget="ayuda-riesgo" aria-label="${t('Qué significa el riesgo', 'Què significa el risc')}">?</button></span></div>`
+}
+
+/** Cabecera de las listas de empresas y de instituciones. */
+export function cabeceraEntidades(vista: Vista, filtros: Filtros, ca = false) {
+  const t = elegirIdioma(ca)
+  const columnas: Columna[] = [
+    {
+      nombre: t('Nombre', 'Nom'),
+      sentidos: [
+        ['a-z', 'de la A a la Z'],
+        ['z-a', 'de la Z a la A'],
+      ],
+      ascendente: 'a-z',
+    },
+    {
+      nombre: t('Brechas', 'Bretxes'),
+      sentidos: [
+        ['mas-brechas', t('de más a menos', 'de més a menys')],
+        ['menos-brechas', t('de menos a más', 'de menys a més')],
+      ],
+      ascendente: 'menos-brechas',
+    },
+    {
+      nombre: t('Último aviso', 'Darrer avís'),
+      sentidos: [
+        [undefined, t('más recientes primero', 'els més recents primer')],
+        ['antiguas', t('más antiguos primero', 'els més antics primer')],
+      ],
+      ascendente: 'antiguas',
+    },
+  ]
+  return `<div class="head grid">${columnas.map((columna) => titular(vista, filtros, columna, ca)).join('')}</div>`
 }
 
 /** Los nombres de los sectores permiten escribirlos con sus tildes y mayúsculas. */

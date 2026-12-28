@@ -41,6 +41,7 @@ export interface Indice {
   porSector: () => Map<string, Entrada[]>
   porAnio: () => Map<string, Entrada[]>
   reiteradas: () => Set<string>
+  /** Según su último aviso, primero el más reciente. */
   empresasOrdenadas: () => Empresa[]
   anios: () => string[]
   sectores: () => string[]
@@ -412,6 +413,7 @@ function construirIndice(copia: CopiaIndice, ca = false): Indice {
     empresasOrdenadas: () => {
       if (!cacheEmpresas) {
         cacheEmpresas = []
+        // porEmpresa sigue el orden de las brechas: primero, la entidad con el aviso más reciente.
         for (const [id, casos] of porEmpresa) {
           const { nombre, ibex35, gran_empresa, publica, participacion_publica } = entidades.get(id)!
           cacheEmpresas.push({
@@ -425,7 +427,6 @@ function construirIndice(copia: CopiaIndice, ca = false): Indice {
             ultima: casos[0].fecha,
           })
         }
-        cacheEmpresas.sort((a, b) => alfabetico(a.nombre, b.nombre))
       }
       return cacheEmpresas
     },

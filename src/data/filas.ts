@@ -1,6 +1,8 @@
 import {
   cabecera,
+  cabeceraEntidades,
   contar,
+  ordenDe,
   ruta,
   sustantivo,
   vistas,
@@ -36,7 +38,7 @@ const logoHtml = (id: string, inmediata: boolean) => {
 export function pestanas(actual: Vista, filtros: Filtros, recuento: Recuento, ca: boolean) {
   return vistas
     .map((vista) => {
-      const url = ruta(vista, vista === 'brechas' ? filtros : { ...filtros, orden: undefined }, ca)
+      const url = ruta(vista, { ...filtros, orden: ordenDe(filtros.orden, vista) }, ca)
       const nombre = sustantivo(vista, ca)
       const texto = nombre[0].toUpperCase() + nombre.slice(1)
       return `<a href="${esc(url)}"${vista === actual ? ' aria-current="true"' : ''}>${texto} <span>${recuento[vista]}</span></a>`
@@ -186,9 +188,7 @@ export function filasBrechas(brechas: Caso[], filtros: Filtros = {}, inmediatas 
   return `<div id="brechas">${leyendaHtml(brechas, ca)}${cabecera(filtros, ca)}${filas}</div>`
 }
 
-export function filasEmpresas(empresas: Empresa[], vista: 'empresas' | 'instituciones', ca = false) {
-  const t = elegirIdioma(ca)
+export function filasEmpresas(empresas: Empresa[], vista: Vista, filtros: Filtros = {}, ca = false) {
   const filas = empresas.map((e, i) => fila(e, i < 6, ca)).join('')
-  const entidad = vista === 'empresas' ? 'Empresa' : t('Institución', 'Institució')
-  return `<div id="empresas">${leyendaHtml(empresas, ca)}<div class="head grid"><span>${entidad}</span><span>${t('Brechas', 'Bretxes')}</span><span>${t('Último aviso', 'Darrer avís')}</span></div>${filas}</div>`
+  return `<div id="empresas">${leyendaHtml(empresas, ca)}${cabeceraEntidades(vista, filtros, ca)}${filas}</div>`
 }
