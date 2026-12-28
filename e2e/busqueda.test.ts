@@ -43,6 +43,35 @@ test('encuentra las instituciones con el nombre en castellano o en catalán', ()
   expect(encuentra('Datos saludables', 'salut')).toBe(false)
 })
 
+test('encuentra los datos y Hacienda con las palabras de cada día', () => {
+  const encuentra = (texto: string, q: string) => contiene(palabras(q))(normalizar(texto))
+  for (const q of ['móvil', 'número de móvil', 'números de teléfono', 'mòbil'])
+    expect(encuentra('Nombre, correo y teléfono', q)).toBe(true)
+  expect(encuentra('Nombre y teléfonos móviles', 'teléfono')).toBe(true)
+  expect(encuentra('Nombre y dirección', 'domicilio')).toBe(true)
+  expect(encuentra('Nom i adreça', 'domicili')).toBe(true)
+  for (const q of [
+    'iban',
+    'cuenta corriente',
+    'cuentas bancarias',
+    'número de cuenta',
+    'número de cuenta bancaria',
+    'cuentas corrientes',
+    'compte corrent',
+  ])
+    for (const texto of ['DNI e IBAN', 'Números de cuenta', 'Cuentas corrientes', 'Comptes corrents'])
+      expect(encuentra(texto, q)).toBe(true)
+  for (const q of [
+    'carnet de identidad',
+    'número de carnet de identidad',
+    'carné de identidad',
+    'carnet d’identitat',
+  ])
+    expect(encuentra('Nombre y DNI', q)).toBe(true)
+  for (const q of ['Hacienda', 'AEAT', 'hisenda']) expect(encuentra('Agencia Tributaria', q)).toBe(true)
+  expect(encuentra('Agencia Tributaria', 'hacienda iban')).toBe(false)
+})
+
 test('el singular tiene que ser una palabra entera', () => {
   expect(contiene(palabras('Sanitas'))('datos sanitarios')).toBe(false)
   expect(contiene(palabras('email'))('nombre y dni')).toBe(false)
