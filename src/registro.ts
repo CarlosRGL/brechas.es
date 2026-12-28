@@ -1,4 +1,4 @@
-import { alVolver, marcarNuevas, prepararMotor } from './cargar-motor'
+import { alVolver, marcarNuevas, pedirBusqueda, prepararMotor } from './cargar-motor'
 
 // Shell mínimo de /brechas/ y /empresas/ (~1 KB): el motor de búsqueda y el índice JSON
 // solo se descargan si el visitante enfoca el buscador o interactúa con filtros, pestañas u orden.
@@ -17,7 +17,15 @@ const cargar = () =>
     motor = undefined
     throw error
   }))
-const precargar = () => void cargar().catch(() => {})
+const precargar = () => {
+  // Al filtrar u ordenar una búsqueda ya hecha también hacen falta las palabras.
+  if (buscar.value) void pedirBusqueda()
+  void cargar().catch(() => {})
+}
+const precargarBusqueda = () => {
+  void pedirBusqueda()
+  precargar()
+}
 marcarNuevas()
 
 // Cada despliegue borra los archivos del anterior. Una página abierta antes pide un motor que ya no
@@ -34,7 +42,7 @@ const borrar = () => {
   buscar.focus()
 }
 
-buscar.addEventListener('focus', precargar, { once: true })
+buscar.addEventListener('focus', precargarBusqueda, { once: true })
 filtrar.addEventListener('pointerenter', precargar, { once: true })
 document.getElementById('vistas')!.addEventListener('pointerenter', precargar, { once: true })
 

@@ -315,7 +315,7 @@ async function cargar() {
     logo: posicion(i, e.length),
     casos: [],
   }))
-  for (const [i, dia, riesgo, resumen, , , letras] of b)
+  for (const [i, dia, riesgo, resumen, , letras] of b)
     lista[i].casos.push({ fecha: dia, riesgo, resumen, letras })
   catalogo = lista
   empresas = new Map(lista.map((empresa) => [empresa.id, empresa]))

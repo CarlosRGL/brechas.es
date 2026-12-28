@@ -14,7 +14,8 @@ import {
 } from './data/filtros'
 import { columnasBrechas, columnasEntidades, ordenar, type Orden } from './data/columnas'
 import { riesgos, type Distintivos, type Riesgo, type Empresa } from './data/registro'
-import { contiene, normalizar, palabras } from './data/busqueda'
+import { contiene, palabras } from './data/busqueda'
+import { cabecera, expandir, type IndiceBusqueda } from './data/indice-busqueda'
 import { filasBrechas, filasEmpresas, gruposExplorar, pestanas } from './data/filas'
 import { categoriaPorClave, expone } from './data/categorias'
 import { enCa, sinIdioma, idioma } from './data/idioma'
@@ -51,10 +52,12 @@ interface BrechaLocal extends Distintivos {
   letras: string
   resumen: string
   revisar: boolean
+  /** Vacío hasta la primera búsqueda. Ver prepararTextos. */
   texto: string
 }
 
 interface DatosLocales {
+  version: string
   brechas: BrechaLocal[]
   /** Según su último aviso, primero el más reciente. */
   empresasOrdenadas: Empresa[]
@@ -63,9 +66,24 @@ interface DatosLocales {
 }
 
 let promesaDatos: Promise<DatosLocales | null>
+let pedirIndice: () => Promise<IndiceBusqueda | null>
+let textosListos: Promise<boolean> | undefined
 
-export function iniciar(indice: Promise<RegistroCliente | null>) {
-  promesaDatos = indice
+/** Completa los textos de búsqueda. Falla si el índice no llega o es de otro despliegue. */
+const prepararTextos = ({ version, brechas }: DatosLocales) =>
+  (textosListos ??= pedirIndice().then((indice) => {
+    if (indice?.v !== version) return false
+    const textos = expandir(indice, brechas.length)
+    brechas.forEach((b, i) => (b.texto = cabecera(b.nombre, b.empresa, b.resumen) + textos[i]))
+    return true
+  }))
+
+export function iniciar(
+  registro: Promise<RegistroCliente | null>,
+  busqueda: () => Promise<IndiceBusqueda | null>,
+) {
+  pedirIndice = busqueda
+  promesaDatos = registro
     .then((raw) => {
       if (!raw) return null
       const conteo = new Int32Array(raw.e.length)
@@ -74,7 +92,7 @@ export function iniciar(indice: Promise<RegistroCliente | null>) {
       const clavesSector = raw.e.map((e) => claveSector(e[6]))
       const brechas: BrechaLocal[] = new Array(raw.b.length)
       for (let i = 0; i < raw.b.length; i++) {
-        const [ei, fechaIso, riesgoIdx, resumen, extraNorm, revisar, letras] = raw.b[i]
+        const [ei, fechaIso, riesgoIdx, resumen, revisar, letras] = raw.b[i]
         const [id, nombre, ibex35, gran_empresa, publica, participacion_publica] = raw.e[ei]
         conteo[ei]++
         if (!ultimas.has(ei)) ultimas.set(ei, fechaIso)
@@ -91,7 +109,7 @@ export function iniciar(indice: Promise<RegistroCliente | null>) {
           letras,
           resumen,
           revisar: !!revisar,
-          texto: `${normalizar(`${nombre} ${id} ${resumen}`)} ${extraNorm}`,
+          texto: '',
         }
       }
       const repetidas = new Set<string>()
@@ -110,7 +128,8 @@ export function iniciar(indice: Promise<RegistroCliente | null>) {
           ultima,
         })
       }
-      return { brechas, empresasOrdenadas, repetidas, sectores: [...new Set(raw.e.map((e) => e[6]))] }
+      const sectores = [...new Set(raw.e.map((e) => e[6]))]
+      return { version: raw.v, brechas, empresasOrdenadas, repetidas, sectores }
     })
     .catch(() => null)
 }
@@ -279,8 +298,9 @@ export async function actualizar(
   }
 
   const datos = await promesaDatos
+  const completos = !!datos && (!filtros.q || (await prepararTextos(datos)))
   if (turno !== peticionId) return
-  if (!datos) {
+  if (!completos) {
     location.assign(url)
     return
   }

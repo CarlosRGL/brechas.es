@@ -1,5 +1,8 @@
 import { expect, test } from 'bun:test'
+import { leerRegistro } from '../scripts/registro.mjs'
+import { traducirRegistro } from '../scripts/traducciones.mjs'
 import { contiene, normalizar, palabras } from '../src/data/busqueda'
+import { cabecera, expandir, indexar } from '../src/data/indice-busqueda'
 
 test('ignora la puntuación alrededor de cada palabra', () => {
   expect(palabras('DNI, teléfono')).toEqual(['dni', 'telefono'])
@@ -89,4 +92,38 @@ test('las sugerencias admiten transposiciones y respetan el margen de cambios', 
   expect(parecidos('flxx', empresas)).toEqual([])
   expect(parecidos('ejxmplx', empresas)).toEqual([empresas[0]])
   expect(parecidos('eje mplo', empresas)).toEqual([empresas[0]])
+})
+
+test('el índice encuentra lo mismo que los textos completos', () => {
+  const original = leerRegistro()
+  for (const { brechas } of [original, traducirRegistro(original)]) {
+    const fichas = brechas.map((b): [string, string] => [
+      cabecera(b.nombre, b.empresa, b.resumen),
+      normalizar(b.datos + ' ' + b.titulo),
+    ])
+    const indice = expandir({ v: '', ...indexar(fichas) }, fichas.length)
+    const completos = fichas.map((f) => f.join(' '))
+    const delIndice = fichas.map(([inicio], i) => inicio + indice[i])
+    const consultas = new Set(completos.flatMap((texto) => palabras(texto)))
+    for (const p of [...consultas]) consultas.add(p.slice(0, 4)).add(p.slice(2))
+    for (const q of [
+      'número de cuenta',
+      'cuentas corrientes',
+      'compte bancari',
+      'hacienda',
+      'dni iberdrola',
+    ])
+      consultas.add(q)
+    const distintas = [...consultas].filter((q) => {
+      const encaja = contiene(palabras(q))
+      return completos.some((texto, i) => encaja(texto) !== encaja(delIndice[i]))
+    })
+    expect(distintas).toEqual([])
+  }
+})
+
+test('el índice no junta en una frase dos palabras sueltas', () => {
+  const [texto] = expandir({ v: '', ...indexar([['acme', 'bancaria, cuenta y dni']]) }, 1)
+  expect(contiene(palabras('iban'))('acme' + texto)).toBe(false)
+  expect(contiene(palabras('cuenta dni'))('acme' + texto)).toBe(true)
 })

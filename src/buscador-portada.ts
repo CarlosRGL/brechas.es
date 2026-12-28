@@ -1,4 +1,4 @@
-import { alVolver, marcarNuevas, prepararMotor } from './cargar-motor'
+import { alVolver, marcarNuevas, pedirBusqueda, prepararMotor } from './cargar-motor'
 
 // Script ligero de la portada: atajos, panel de filtros, envío a la URL canónica y carga diferida de la gráfica.
 // No importa filtros.ts para evitar un micro-chunk compartido (859 B) que forzaba 2 RTT en serie en / y /brechas/.
@@ -39,7 +39,10 @@ const cargar = () =>
     motor = undefined
     throw error
   }))
-const precargar = () => void cargar().catch(() => {})
+const precargar = () => {
+  void pedirBusqueda()
+  void cargar().catch(() => {})
+}
 // Si un despliegue ha borrado el motor, busca en el servidor.
 const filtrarLista = () =>
   void cargar().then(

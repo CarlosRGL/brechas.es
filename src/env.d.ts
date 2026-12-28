@@ -76,6 +76,8 @@ declare module 'virtual:registro-estatico' {
     descripcion: string
   }
   export interface RegistroCliente {
+    /** Firma del contenido, que también lleva el índice de búsqueda. */
+    v: string
     e: [
       id: string,
       nombre: string,
@@ -90,7 +92,6 @@ declare module 'virtual:registro-estatico' {
       fecha: string,
       riesgoIdx: number,
       resumen: string,
-      extraNorm: string,
       revisar: 0 | 1,
       /** Letras de los datos expuestos, como «dneo». Ver cruzables en cruce.ts. */
       expuestos: string,
@@ -101,6 +102,7 @@ declare module 'virtual:registro-estatico' {
     empresas: EmpresaEstatica[]
     origenes: Origen[]
     registroCliente: RegistroCliente
+    busquedaCliente: import('./data/indice-busqueda').IndiceBusqueda
   }
   export const brechas: BrechaEstatica[]
   export const empresas: EmpresaEstatica[]

@@ -1,21 +1,29 @@
 import type { RegistroCliente } from 'virtual:registro-estatico'
 import ultimaAlta from 'virtual:ultima-alta'
+import type { IndiceBusqueda } from './data/indice-busqueda'
 import { guardarVisitas, leerVisitas, visitar } from './data/novedades'
 
 const url = () => location.pathname + location.search
 const inicial = url()
 let motor: typeof import('./registro-motor') | undefined
 
-// Al interactuar con el buscador, el índice y el módulo se piden en paralelo.
 // La promesa se captura de inmediato por si falla la red antes de que llegue el JS.
-export async function prepararMotor(modulo: Promise<typeof import('./registro-motor')>) {
-  const indice = fetch(
-    `${document.documentElement.lang === 'ca' ? '/ca' : ''}/datos/registro.json?v=${import.meta.env.BRECHAS_BUILD}`,
+const pedir = <T>(archivo: string): Promise<T | null> =>
+  fetch(
+    `${document.documentElement.lang === 'ca' ? '/ca' : ''}/datos/${archivo}.json?v=${import.meta.env.BRECHAS_BUILD}`,
   )
-    .then((res) => (res.ok ? (res.json() as Promise<RegistroCliente>) : null))
+    .then((res) => (res.ok ? (res.json() as Promise<T>) : null))
     .catch(() => null)
+
+let busqueda: Promise<IndiceBusqueda | null> | undefined
+/** Las palabras de las fichas solo hacen falta para buscar. Los filtros, el orden y las pestañas no las piden. */
+export const pedirBusqueda = () => (busqueda ??= pedir<IndiceBusqueda>('busqueda'))
+
+// Al interactuar con el buscador, el registro y el módulo se piden en paralelo.
+export async function prepararMotor(modulo: Promise<typeof import('./registro-motor')>) {
+  const registro = pedir<RegistroCliente>('registro')
   const cargado = await modulo
-  cargado.iniciar(indice)
+  cargado.iniciar(registro, pedirBusqueda)
   return (motor = cargado)
 }
 

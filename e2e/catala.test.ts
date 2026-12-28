@@ -122,11 +122,11 @@ test('no se intercambian idiomas en caché ni se duplica el registro', async () 
   await ca.body?.cancel()
   const indice = async (ruta: string) =>
     (await (await pedir(ruta)).json()) as {
-      b: Array<[number, string, number, string, string, number, string]>
+      b: Array<[number, string, number, string, number, string]>
     }
   const indices = await Promise.all([indice('/datos/registro.json'), indice('/ca/datos/registro.json')])
   const identidad = ({ b }: (typeof indices)[number]) =>
-    b.map(([entidad, fecha, riesgo, , , revisar, datos]) => [entidad, fecha, riesgo, revisar, datos])
+    b.map(([entidad, fecha, riesgo, , revisar, datos]) => [entidad, fecha, riesgo, revisar, datos])
   expect(identidad(indices[1])).toEqual(identidad(indices[0]))
   expect(indices[1].b.some((fila, i) => fila[3] !== indices[0].b[i][3])).toBe(true)
 })

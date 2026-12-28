@@ -10,6 +10,7 @@ import { codigoTema } from './src/data/tema.ts'
 import { codigoTransiciones } from './src/data/transiciones.ts'
 import { normalizar } from './src/data/busqueda.ts'
 import { detallar } from './src/data/detalle.ts'
+import { cabecera, indexar } from './src/data/indice-busqueda.ts'
 import { leerDatos } from './src/data/guias.ts'
 import { rutaMosaico } from './src/data/mosaico.ts'
 import { enCa } from './src/data/idioma.ts'
@@ -107,7 +108,7 @@ function registroEstaticoPlugin() {
             }
           })
           const indiceEmpresa = new Map(empresasRaw.map((e, i) => [e.id, i]))
-          const registroCliente = {
+          const listas = {
             e: empresasRaw.map((e) => [
               e.id,
               e.nombre,
@@ -122,12 +123,24 @@ function registroEstaticoPlugin() {
               b.fecha,
               riesgos.indexOf(b.riesgo),
               b.resumen,
-              normalizar(b.datos + ' ' + b.titulo),
               b.revisar ? 1 : 0,
               detallar(b.datosOriginales, b.expuestos),
             ]),
           }
-          return { brechas, empresas: empresasRaw, origenes, registroCliente }
+          const v = createHash('sha256').update(JSON.stringify(listas)).digest('base64url').slice(0, 10)
+          const palabras = indexar(
+            brechas.map((b) => [
+              cabecera(b.nombre, b.empresa, b.resumen),
+              normalizar(b.datos + ' ' + b.titulo),
+            ]),
+          )
+          return {
+            brechas,
+            empresas: empresasRaw,
+            origenes,
+            registroCliente: { v, ...listas },
+            busquedaCliente: { v, ...palabras },
+          }
         }
         const original = registroDelBuild()
         cache = `const es = ${JSON.stringify(preparar(original))};
@@ -225,7 +238,12 @@ export default defineConfig({
             const ruta = '/' + archivo.replace(/(?:^|\/)index\.astro$/, '').replace(/\.astro$/, '')
             injectRoute({ pattern: enCa(ruta), entrypoint: './src/pages/' + archivo })
           }
-          for (const archivo of ['rss.xml', 'datos/registro.json', 'datos/novedades.json'])
+          for (const archivo of [
+            'rss.xml',
+            'datos/registro.json',
+            'datos/busqueda.json',
+            'datos/novedades.json',
+          ])
             injectRoute({ pattern: '/ca/' + archivo, entrypoint: './src/pages/' + archivo + '.ts' })
         },
       },
